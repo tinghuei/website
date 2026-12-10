@@ -47,7 +47,7 @@ function importNationalHolidays2026() {
   });
 
   var sheet = getSheet();
-  var count = 0;
+  var count = 0, fixed = 0;
   Object.keys(byMonth).forEach(function (key) {
     var rowIndex = findRowIndex(sheet, key);
     var data;
@@ -61,9 +61,13 @@ function importNationalHolidays2026() {
     Object.keys(byMonth[key]).forEach(function (day) {
       var dayData = data.days[day] || { leave: [], items: [] };
       var name = byMonth[key][day];
-      var already = (dayData.items || []).some(function (it) { return it.dept === '其他' && it.text === name; });
-      if (!already) {
-        dayData.items = (dayData.items || []).concat([{ text: name, dept: '其他', time: '', owner: '', done: false }]);
+      // 用文字比對找出先前(舊版用「其他」部門)匯入過的項目,把部門改成「國定假日」,
+      // 而不是重複新增一筆——這樣重跑這支工具也能順便把舊資料修成紅色分類。
+      var existing = (dayData.items || []).find(function (it) { return it.text === name && (it.dept === '其他' || it.dept === '國定假日'); });
+      if (existing) {
+        if (existing.dept !== '國定假日') { existing.dept = '國定假日'; fixed++; }
+      } else {
+        dayData.items = (dayData.items || []).concat([{ text: name, dept: '國定假日', time: '', owner: '', done: false }]);
         count++;
       }
       data.days[day] = dayData;
@@ -72,5 +76,5 @@ function importNationalHolidays2026() {
     sheet.getRange(rowIndex, 3).setValue(new Date());
   });
 
-  Logger.log('已匯入 ' + count + ' 筆 2026 年國定假日(略過已存在的重複項目)');
+  Logger.log('已匯入 ' + count + ' 筆、修正 ' + fixed + ' 筆 2026 年國定假日(其餘略過已存在的重複項目)');
 }
